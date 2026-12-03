@@ -1,0 +1,145 @@
+# CopCat rubric - Lab 10: Roulette Wheel Selection, Local Beam Search and
+# Stochastic Beam Search. Fully deterministic lab: the manual documents
+# seeded sample outputs, so the functional probes pin exact behaviour
+# (random.seed(0) -> ['D', 'C']; the 9-iteration stochastic beam history).
+
+lab: ai_lab10
+title: "Local Beam Search & Stochastic Beam Search"
+total_marks: 10.0
+
+settings:
+  timeout_s: 15
+  memory_mb: 512
+
+tasks:
+  # =====================================================================
+  - id: T1
+    weight: 3.5
+    title: "Roulette Wheel Selection"
+    checks:
+      - id: roulette_exists
+        type: regex_present
+        pattern: "def\\s+roulette_select\\b"
+        deduct: 0.5
+        fail: "roulette_select(items, weights, k) is not defined"
+
+      - id: roulette_no_shortcuts
+        type: forbidden_pattern
+        pattern: "random\\.choices|random\\.sample|import\\s+numpy|from\\s+numpy"
+        deduct: 0.5
+        fail: "random.choices / random.sample / numpy are forbidden - only random.random() is allowed"
+
+      - id: roulette_uses_random_random
+        type: regex_present
+        pattern: "random\\s*\\.\\s*random\\s*\\(\\s*\\)"
+        deduct: 0.5
+        fail: "roulette_select must draw random.random() exactly once per pick"
+
+      - id: roulette_seeded_sample
+        type: functional
+        construct: "object()"
+        set_expr: |
+          import random
+          random.seed(0)
+          result = roulette_select(['A', 'B', 'C', 'D'], [4, 1, 3, 2], 2)
+        call: "result == ['D', 'C']"
+        expect: truthy
+        deduct: 1.5
+        fail: "with random.seed(0), roulette_select(['A','B','C','D'], [4,1,3,2], 2) must return ['D', 'C']"
+
+      - id: roulette_distinct_picks
+        type: functional
+        construct: "object()"
+        set_expr: |
+          import random
+          random.seed(3)
+          result = roulette_select(['A', 'B', 'C', 'D'], [4, 1, 3, 2], 3)
+        call: "len(result) == 3 and len(set(result)) == 3"
+        expect: truthy
+        deduct: 0.5
+        fail: "roulette_select must return k distinct items (no replacement)"
+
+  # =====================================================================
+  - id: T2a
+    weight: 3.0
+    title: "Local Beam Search"
+    checks:
+      - id: lbs_exists
+        type: regex_present
+        pattern: "def\\s+local_beam_search\\b"
+        deduct: 0.5
+        fail: "local_beam_search(values, starts, k, max_iters=20) is not defined"
+
+      - id: lbs_sample
+        type: functional
+        construct: "object()"
+        set_expr: |
+          values = [4, 7, 10, 13, 11, 9, 8, 10, 13, 16, 19, 17]
+          best_state, best_value, history = local_beam_search(values, [0, 2, 4], 3)
+        call: "history == [[0, 2, 4], [3, 5, 1]] and best_state == 3 and best_value == 13"
+        expect: truthy
+        deduct: 1.5
+        fail: "with starts [0, 2, 4], k=3 the search must stop at the local maximum: history [[0,2,4],[3,5,1]], best state 3, best value 13"
+
+      - id: lbs_no_randomness
+        type: forbidden_pattern
+        pattern: "random\\."
+        scope: "local_beam_search"
+        deduct: 0.5
+        fail: "local beam search is deterministic - it must not use random"
+
+      - id: lbs_max_iters_param
+        type: regex_present
+        pattern: "def\\s+local_beam_search\\s*\\([^)]*max_iters"
+        deduct: 0.5
+        fail: "local_beam_search must accept the max_iters=20 parameter"
+
+  # =====================================================================
+  - id: T2b
+    weight: 3.5
+    title: "Stochastic Beam Search"
+    checks:
+      - id: sbs_exists
+        type: regex_present
+        pattern: "def\\s+stochastic_beam_search\\b"
+        deduct: 0.5
+        fail: "stochastic_beam_search(values, starts, k, max_iters=8) is not defined"
+
+      - id: sbs_uses_roulette
+        type: regex_present
+        pattern: "roulette_select\\s*\\("
+        deduct: 0.5
+        fail: "stochastic beam search must choose the beam via roulette_select from Task 1"
+
+      - id: sbs_seeded_sample_best
+        type: functional
+        construct: "object()"
+        set_expr: |
+          import random
+          random.seed(0)
+          values = [4, 7, 10, 13, 11, 9, 8, 10, 13, 16, 19, 17]
+          best_state, best_value, history = stochastic_beam_search(values, [0, 2, 4], 3)
+        call: "best_state == 10 and best_value == 19"
+        expect: truthy
+        deduct: 1.25
+        fail: "with random.seed(0) the run must cross the valley and reach best state 10 with best value 19"
+
+      - id: sbs_seeded_history_length
+        type: functional
+        construct: "object()"
+        set_expr: |
+          import random
+          random.seed(0)
+          values = [4, 7, 10, 13, 11, 9, 8, 10, 13, 16, 19, 17]
+          best_state, best_value, history = stochastic_beam_search(values, [0, 2, 4], 3)
+        call: "len(history) == 9 and history[0] == [0, 2, 4]"
+        expect: truthy
+        deduct: 0.75
+        fail: "with no early stopping, 8 iterations plus the initial beam give history of length 9 starting [0, 2, 4]"
+
+      - id: sbs_no_sorting
+        type: forbidden_pattern
+        pattern: "sorted\\s*\\(|\\.sort\\s*\\("
+        scope: "stochastic_beam_search"
+        deduct: 0.5
+        fail: "stochastic beam search must NOT sort the pool - selection is via roulette_select"

@@ -1,0 +1,117 @@
+# CopCat rubric - Lab 09: Comparative study of local search optimization.
+# The manual mandates no function names, so algorithm presence is checked as
+# def-name stems (tune patterns if your class names differently) plus the
+# documented experimental protocol (30 runs, 10000-eval budget, SA params).
+
+lab: ai_lab09
+title: "Comparative Study of Local Search Optimization Algorithms"
+total_marks: 10.0
+
+settings:
+  timeout_s: 30
+  memory_mb: 512
+
+tasks:
+  # =====================================================================
+  - id: T1
+    weight: 2.0
+    title: "Objective Function & Common Problem Setup"
+    checks:
+      - id: objective_function
+        type: regex_present
+        pattern: "sin\\s*\\([^)]*10[^)]*pi[^)]*x|sin\\s*\\([^)]*pi[^)]*10[^)]*x"
+        deduct: 0.75
+        fail: "objective f(x) = x * sin(10*pi*x) + 1 not found"
+
+      - id: boundary_handling
+        type: regex_present
+        pattern: "(?i)(max\\s*\\(\\s*0|min\\s*\\(\\s*1|clip|[01]\\s*<=\\s*\\w+\\s*(and|&)\\s*\\w+\\s*<=\\s*1|<=\\s*1\\b)"
+        deduct: 0.5
+        fail: "boundary handling must keep candidates within [0, 1]"
+
+      - id: eval_budget
+        type: regex_present
+        pattern: "10000|10_000"
+        deduct: 0.5
+        fail: "the common maximum budget of 10000 objective-function evaluations is not defined"
+
+      - id: step_size
+        type: regex_present
+        pattern: "0\\.001"
+        deduct: 0.25
+        fail: "initial step size delta = 0.001 not found"
+
+  # =====================================================================
+  - id: T2
+    weight: 5.0
+    title: "The Five Local Search Algorithms"
+    checks:
+      - id: stochastic_hill_climbing
+        type: regex_present
+        pattern: "(?i)def\\s+\\w*stochastic\\w*"
+        deduct: 1.0
+        fail: "Stochastic Hill Climbing implementation not found (expected a def whose name contains 'stochastic')"
+
+      - id: first_choice_hill_climbing
+        type: regex_present
+        pattern: "(?i)def\\s+\\w*first[_-]?choice\\w*"
+        deduct: 1.0
+        fail: "First-Choice Hill Climbing implementation not found (expected a def whose name contains 'first_choice')"
+
+      - id: random_restart_hill_climbing
+        type: regex_present
+        pattern: "(?i)def\\s+\\w*restart\\w*"
+        deduct: 1.0
+        fail: "Random-Restart Hill Climbing implementation not found (expected a def whose name contains 'restart')"
+
+      - id: local_beam_search
+        type: regex_present
+        pattern: "(?i)def\\s+\\w*beam\\w*"
+        deduct: 1.0
+        fail: "Local Beam Search implementation not found (expected a def whose name contains 'beam')"
+
+      - id: simulated_annealing
+        type: regex_present
+        pattern: "(?i)def\\s+\\w*anneal\\w*"
+        deduct: 1.0
+        fail: "Simulated Annealing implementation not found (expected a def whose name contains 'anneal')"
+
+  # =====================================================================
+  - id: T3
+    weight: 3.0
+    title: "Experimental Comparison & Results Table"
+    checks:
+      - id: thirty_runs
+        type: regex_present
+        pattern: "range\\s*\\(\\s*30\\s*\\)"
+        deduct: 0.75
+        fail: "each algorithm must be run at least 30 times (range(30))"
+
+      - id: sa_cooling_rate
+        type: regex_present
+        pattern: "0\\.995"
+        deduct: 0.5
+        fail: "Simulated Annealing cooling rate alpha = 0.995 not found"
+
+      - id: sa_acceptance
+        type: regex_present
+        pattern: "exp\\s*\\("
+        deduct: 0.5
+        fail: "Simulated Annealing must accept worse moves with probability exp(delta_f / T)"
+
+      - id: runs_clean
+        type: runs_clean
+        deduct: 0.75
+        fail: "the program crashed during execution"
+
+      - id: stdout_success_rate
+        type: stdout_regex
+        pattern: "(?i)success rate"
+        deduct: 0.5
+        fail: "the results table must include a Success Rate (%) column"
+
+      - id: stdout_mean_evaluations
+        type: stdout_regex
+        pattern: "(?i)(mean[\\s_-]*evaluations|evaluations[\\s_-]*\\()"
+        deduct: 0.5
+        fail: "the results table must include a Mean evaluations column"
