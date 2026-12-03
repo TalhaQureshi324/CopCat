@@ -1,0 +1,134 @@
+# CopCat rubric - Lab 08: IDA* and Recursive Best-First Search (RBFS) on the
+# cargo puzzle, with an empirical comparison against Lab 07's A*.
+# The manual documents behaviour (optimal 8 moves, printed thresholds and
+# sequences) but not exact expansions for IDA*/RBFS, so those are checked
+# behaviourally rather than pinned to exact counts.
+
+lab: ai_lab08
+title: "IDA* & Recursive Best-First Search (RBFS)"
+total_marks: 10.0
+
+settings:
+  timeout_s: 15
+  memory_mb: 512
+
+tasks:
+  # =====================================================================
+  - id: T1
+    weight: 3.5
+    title: "Iterative Deepening A* (IDA*)"
+    checks:
+      - id: ida_exists
+        type: regex_present
+        pattern: "def\\s+ida_star_search\\b"
+        deduct: 0.5
+        fail: "ida_star_search(initial_state, goal_state) is not defined"
+
+      - id: ida_optimal
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "len(ida_star_search(initial_state, goal_state)[1]) == 8 and ida_star_search(initial_state, goal_state)[0][-1] == goal_state"
+        expect: truthy
+        deduct: 1.5
+        fail: "IDA* must return the optimal 8-move solution ending at the goal state"
+
+      - id: ida_prints_thresholds
+        type: stdout_regex
+        pattern: "(?i)threshold"
+        deduct: 0.75
+        fail: "IDA* must print the thresholds used during the search"
+
+      - id: ida_prints_results
+        type: stdout_regex
+        pattern: "(?s)(?i)move.*action|action.*move"
+        deduct: 0.5
+        fail: "IDA* must print the number of moves, the action sequence and the nodes expanded"
+
+      - id: ida_path_cycle_avoidance
+        type: regex_present
+        pattern: "path"
+        deduct: 0.25
+        fail: "IDA* must avoid cycles via the current path (not a global visited set)"
+
+  # =====================================================================
+  - id: T2
+    weight: 3.5
+    title: "Recursive Best-First Search (RBFS)"
+    checks:
+      - id: rbfs_exists
+        type: regex_present
+        pattern: "def\\s+rbfs_search\\b"
+        deduct: 0.5
+        fail: "rbfs_search(initial_state, goal_state) is not defined"
+
+      - id: rbfs_recursive
+        type: regex_present
+        pattern: "def\\s+rbfs(_search)?[\\s\\S]*rbfs(_search)?\\s*\\("
+        deduct: 0.5
+        fail: "RBFS must be implemented recursively (the routine calls itself)"
+
+      - id: rbfs_f_limit
+        type: regex_present
+        pattern: "f_limit"
+        deduct: 0.5
+        fail: "RBFS must carry an f_limit parameter (the best alternative's f-value)"
+
+      - id: rbfs_optimal
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "len(rbfs_search(initial_state, goal_state)[1]) == 8 and rbfs_search(initial_state, goal_state)[0][-1] == goal_state"
+        expect: truthy
+        deduct: 1.5
+        fail: "RBFS must return the optimal 8-move solution ending at the goal state"
+
+      - id: rbfs_prints_results
+        type: stdout_regex
+        pattern: "(?s)(?i)move.*action|action.*move"
+        deduct: 0.5
+        fail: "RBFS must print the number of moves, the action sequence and the nodes expanded"
+
+  # =====================================================================
+  - id: T3
+    weight: 3.0
+    title: "Empirical Comparison: IDA* vs RBFS vs A*"
+    checks:
+      - id: compare_exists
+        type: regex_present
+        pattern: "def\\s+compare_search_strategies\\b"
+        deduct: 0.5
+        fail: "compare_search_strategies(initial_state, goal_state) is not defined"
+
+      - id: compare_runs_clean
+        type: runs_clean
+        deduct: 0.5
+        fail: "the program crashed during execution"
+
+      - id: compare_all_three
+        type: stdout_regex
+        pattern: "(?s)IDA\\*.*RBFS.*A\\*|A\\*.*RBFS.*IDA\\*"
+        deduct: 1.0
+        fail: "the comparison must include rows for IDA*, RBFS and A* in one table"
+
+      - id: compare_optimality_column
+        type: stdout_regex
+        pattern: "(?i)optimal"
+        deduct: 0.5
+        fail: "the comparison table must include an Optimal (Yes/No) column"
+
+      - id: complexity_discussion
+        type: stdout_regex
+        pattern: "(?i)(time complexity|space complexity|complexity)"
+        deduct: 0.5
+        fail: "the comparison must explicitly discuss time and space complexity of IDA*/RBFS vs A*"
+
+      - id: memory_instrumentation
+        type: regex_present
+        pattern: "(?i)(peak|memory|recursion depth)"
+        deduct: 0.5
+        fail: "the algorithms must be instrumented for peak memory (queue+closed for A*, path length for IDA*, recursion depth for RBFS)"

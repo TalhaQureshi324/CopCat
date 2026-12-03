@@ -523,6 +523,31 @@ def _eval_probe_group(check, probe_results):
             return False, "could not build {} — {}".format(
                 check.get("target") or check.get("construct", "object"),
                 pr.get("detail", ""))
+        if check["type"] == "functional":
+            # generic probe: the call must run cleanly; expect:truthy also
+            # requires the boolean call expression to evaluate to True.
+            # (Without this branch a raised NameError/TypeError on a
+            # submission missing the function fell through to
+            # "all probes passed".)  raises:* expectations keep their
+            # dedicated branches below.
+            expect = check.get("expect", "ok")
+            if expect.startswith("raises"):
+                pass
+            elif expect == "truthy":
+                if status == "raised":
+                    return False, check.get(
+                        "fail", "unexpected exception {}: {}".format(
+                            pr.get("exc"), pr.get("detail", "")))
+                if pr.get("result") != "True":
+                    return False, check.get(
+                        "fail", "condition was {}".format(pr.get("result")))
+                continue
+            else:
+                if status == "raised":
+                    return False, check.get(
+                        "fail", "unexpected exception {}: {}".format(
+                            pr.get("exc"), pr.get("detail", "")))
+                continue
         if check["type"] == "functional_call_raises":
             want = check.get("expected_exception", "Exception")
             exc = pr.get("exc")

@@ -1,0 +1,167 @@
+# CopCat rubric - Lab 07: Informed Search (Greedy Best-First & A* on the
+# 3x3 cargo puzzle). Resilient authoring: checks behavioural compliance
+# against the manual's documented sample outputs (10 moves / 63 expanded
+# for GBFS, 8 moves / 17 expanded for A*), not implementation quirks.
+
+lab: ai_lab07
+title: "Informed Search: Greedy Best-First & A* (Cargo Terminal Shuffler)"
+total_marks: 10.0
+
+settings:
+  timeout_s: 15
+  memory_mb: 512
+
+tasks:
+  # =====================================================================
+  - id: T1
+    weight: 5.5
+    title: "State Space, Misplaced-Crates Heuristic & GBFS"
+    checks:
+      - id: succ_exists
+        type: regex_present
+        pattern: "def\\s+get_successors\\b"
+        deduct: 0.5
+        fail: "get_successors(state) is not defined"
+
+      - id: succ_shape
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "sorted(a for _s, a in get_successors(initial_state)) == sorted(['UP', 'DOWN', 'LEFT', 'RIGHT'])"
+        expect: truthy
+        deduct: 0.5
+        fail: "get_successors must return 4 (next_state, action) moves for the centre bay: UP, DOWN, LEFT, RIGHT"
+
+      - id: heuristic_exists
+        type: regex_present
+        pattern: "def\\s+calculate_misplaced_heuristic\\b"
+        deduct: 0.25
+        fail: "calculate_misplaced_heuristic(state, goal) is not defined"
+
+      - id: heuristic_initial
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "calculate_misplaced_heuristic(initial_state, goal_state) == 7"
+        expect: truthy
+        deduct: 0.75
+        fail: "h(initial_state) must be 7 misplaced crates"
+
+      - id: heuristic_goal
+        type: functional
+        construct: "object()"
+        set_expr: |
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "calculate_misplaced_heuristic(goal_state, goal_state) == 0"
+        expect: truthy
+        deduct: 0.5
+        fail: "h(goal, goal) must be 0"
+
+      - id: gbfs_exists
+        type: regex_present
+        pattern: "def\\s+greedy_best_first_search\\b"
+        deduct: 0.5
+        fail: "greedy_best_first_search(initial_state, goal_state) is not defined"
+
+      - id: gbfs_sample
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "len(greedy_best_first_search(initial_state, goal_state)[1]) == 10 and greedy_best_first_search(initial_state, goal_state)[2] == 63"
+        expect: truthy
+        deduct: 1.25
+        fail: "GBFS must return a 10-move solution having expanded exactly 63 states (per the documented sample output)"
+
+      - id: gbfs_sequence
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "greedy_best_first_search(initial_state, goal_state)[1] == ['UP', 'RIGHT', 'DOWN', 'LEFT', 'LEFT', 'DOWN', 'RIGHT', 'UP', 'RIGHT', 'DOWN']"
+        expect: truthy
+        deduct: 0.75
+        fail: "GBFS action sequence must match the documented sample ['UP','RIGHT','DOWN','LEFT','LEFT','DOWN','RIGHT','UP','RIGHT','DOWN'] (FIFO tie-break on equal h)"
+
+      - id: gbfs_edge_start_is_goal
+        type: functional
+        construct: "object()"
+        set_expr: |
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "greedy_best_first_search(goal_state, goal_state) == ([goal_state], [], 1)"
+        expect: truthy
+        deduct: 0.5
+        fail: "initial_state == goal_state must return ([initial_state], [], 1) immediately"
+
+  # =====================================================================
+  - id: T2
+    weight: 4.5
+    title: "A* Search (f = g + h) & Comparative Analysis"
+    checks:
+      - id: astar_exists
+        type: regex_present
+        pattern: "def\\s+astar_search\\b"
+        deduct: 0.5
+        fail: "astar_search(initial_state, goal_state) is not defined"
+
+      - id: astar_optimal_moves
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "len(astar_search(initial_state, goal_state)[1]) == 8"
+        expect: truthy
+        deduct: 0.75
+        fail: "A* must find the strictly optimal 8-move solution (GBFS needed 10)"
+
+      - id: astar_expanded
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "astar_search(initial_state, goal_state)[2] == 17"
+        expect: truthy
+        deduct: 0.5
+        fail: "A* must expand exactly 17 states per the documented sample output"
+
+      - id: astar_sequence
+        type: functional
+        construct: "object()"
+        set_expr: |
+          initial_state = ((1, 5, 2), (8, 0, 3), (4, 7, 6))
+          goal_state = ((1, 2, 3), (4, 5, 6), (7, 8, 0))
+        call: "astar_search(initial_state, goal_state)[1] == ['LEFT', 'DOWN', 'RIGHT', 'UP', 'UP', 'RIGHT', 'DOWN', 'DOWN']"
+        expect: truthy
+        deduct: 0.75
+        fail: "A* action sequence must match the documented sample ['LEFT','DOWN','RIGHT','UP','UP','RIGHT','DOWN','DOWN']"
+
+      - id: compare_exists
+        type: regex_present
+        pattern: "def\\s+compare_search_strategies\\b"
+        deduct: 0.5
+        fail: "compare_search_strategies(initial_state, goal_state) is not defined"
+
+      - id: file_runs_clean
+        type: runs_clean
+        deduct: 0.5
+        fail: "the program crashed during execution"
+
+      - id: stdout_gbfs_row
+        type: stdout_regex
+        pattern: "(?s)Greedy Best-First.*10 \\(Subopt\\).*63"
+        deduct: 0.75
+        fail: "comparison table must show the Greedy row with 10 (Subopt) and 63 states expanded"
+
+      - id: stdout_astar_row
+        type: stdout_regex
+        pattern: "(?s)A\\* Search.*8 \\(Optimal\\).*17"
+        deduct: 0.75
+        fail: "comparison table must show the A* row with 8 (Optimal) and 17 states expanded"

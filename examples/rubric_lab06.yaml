@@ -44,6 +44,7 @@ tasks:
         type: functional
         construct: "object()"
         set_expr: |
+          pq = MinPriorityQueue()
           for p, x in [(5, 'e'), (1, 'a'), (3, 'c'), (2, 'b'), (3, 'c2')]:
               pq.push(p, x)
         call: "pq.peek() == (1, 'a') and len(pq) == 5"
@@ -55,6 +56,7 @@ tasks:
         type: functional
         construct: "object()"
         set_expr: |
+          pq = MinPriorityQueue()
           for p, x in [(5, 'e'), (1, 'a'), (3, 'c'), (2, 'b'), (3, 'c2')]:
               pq.push(p, x)
         call: "[pq.pop() for _ in range(5)] == [(1, 'a'), (2, 'b'), (3, 'c'), (3, 'c2'), (5, 'e')]"
