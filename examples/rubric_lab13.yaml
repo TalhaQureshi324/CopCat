@@ -1,0 +1,233 @@
+# CopCat rubric - Lab 13: Constraint Satisfaction - Wi-Fi Channel Allocation.
+# The variable order (alphabetical), channel order (ascending) and stats
+# counting rules are mandated by the manual, so backtracking's first
+# solution and its stats are deterministic and pinned exactly:
+#   solution {A:6, B:1, C:11, D:1, E:6, F:1, G:6, H:11, I:6, J:11, K:1, L:11}
+#   attempts 40, undos 9, leaves 1 (naive 9836 attempts, FC 17, AC-3 13).
+# The reference implementation reproduces all documented sample outputs.
+
+lab: ai_lab13
+title: "Constraint Satisfaction: Wi-Fi Channel Allocation"
+total_marks: 10.0
+
+settings:
+  timeout_s: 30
+  memory_mb: 512
+
+tasks:
+  # =====================================================================
+  - id: T1
+    weight: 1.5
+    title: "Represent the Wi-Fi Network as a CSP"
+    checks:
+      - id: csp_data_present
+        type: regex_present
+        pattern: "variables[\\s\\S]*channels[\\s\\S]*edges[\\s\\S]*domains[\\s\\S]*neighbors"
+        deduct: 0.5
+        fail: "the CSP data (variables, channels, edges, domains, neighbors) is not defined"
+
+      - id: domains_unary
+        type: functional
+        construct: "object()"
+        set_expr: |
+          result = domains["D"]
+        call: "result == [1]"
+        expect: truthy
+        deduct: 0.5
+        fail: "hardware restriction: domains['D'] must be [1]"
+
+      - id: neighbors_adjacency
+        type: functional
+        construct: "object()"
+        set_expr: |
+          result = sorted(neighbors["D"])
+        call: "result == ['A', 'C']"
+        expect: truthy
+        deduct: 0.5
+        fail: "neighbors['D'] must be the adjacency list ['A', 'C']"
+
+  # =====================================================================
+  - id: T2
+    weight: 2.5
+    title: "Backtracking Search"
+    checks:
+      - id: is_consistent_exists
+        type: regex_present
+        pattern: "def\\s+is_consistent\\b"
+        deduct: 0.25
+        fail: "is_consistent(ap, channel, assignment, domains, neighbors) is not defined"
+
+      - id: backtrack_exists
+        type: regex_present
+        pattern: "def\\s+backtrack\\b"
+        deduct: 0.25
+        fail: "backtrack(assignment, domains, neighbors, variables, stats) is not defined"
+
+      - id: is_consistent_samples
+        type: functional
+        construct: "object()"
+        set_expr: |
+          assignment = {"A": 1}
+        call: "is_consistent('B', 1, assignment, domains, neighbors) is False and is_consistent('B', 6, assignment, domains, neighbors) is True and is_consistent('D', 6, {}, domains, neighbors) is False"
+        expect: truthy
+        deduct: 0.5
+        fail: "documented samples must hold: ('B',1,{A:1}) False, ('B',6,{A:1}) True, ('D',6,{}) False (channel outside domain)"
+
+      - id: backtrack_solution_exact
+        type: functional
+        construct: "object()"
+        set_expr: |
+          stats = {"attempts": 0, "undos": 0, "leaves": 0}
+          result = backtrack({}, domains, neighbors, variables, stats)
+        call: "result == {'A': 6, 'B': 1, 'C': 11, 'D': 1, 'E': 6, 'F': 1, 'G': 6, 'H': 11, 'I': 6, 'J': 11, 'K': 1, 'L': 11}"
+        expect: truthy
+        deduct: 1.0
+        fail: "with alphabetical variable order and ascending channels the deterministic solution is {A:6, B:1, C:11, D:1, E:6, F:1, G:6, H:11, I:6, J:11, K:1, L:11}"
+
+      - id: backtrack_stats_exact
+        type: functional
+        construct: "object()"
+        set_expr: |
+          stats = {"attempts": 0, "undos": 0, "leaves": 0}
+          backtrack({}, domains, neighbors, variables, stats)
+        call: "stats['attempts'] == 40 and stats['undos'] == 9 and stats['leaves'] == 1"
+        expect: truthy
+        deduct: 0.5
+        fail: "stats must be exactly attempts 40, undos 9, leaves 1 (deterministic under the mandated ordering)"
+
+  # =====================================================================
+  - id: T3
+    weight: 2.0
+    title: "Trace, Validate & Compare with Naive DFS"
+    checks:
+      - id: validate_exists
+        type: regex_present
+        pattern: "def\\s+validate_solution\\b"
+        deduct: 0.25
+        fail: "validate_solution(assignment, domains, edges, variables) is not defined"
+
+      - id: validate_partial_rejected
+        type: functional
+        construct: "object()"
+        set_expr: |
+          result = validate_solution({"A": 1}, domains, edges, variables)
+        call: "result is False"
+        expect: truthy
+        deduct: 0.5
+        fail: "a one-AP assignment is incomplete - validate_solution must return False"
+
+      - id: naive_exists
+        type: regex_present
+        pattern: "def\\s+naive_dfs\\b"
+        deduct: 0.25
+        fail: "naive_dfs(assignment, domains, neighbors, variables, stats) is not defined"
+
+      - id: naive_vs_backtrack_effort
+        type: functional
+        construct: "object()"
+        set_expr: |
+          stats_plain = {"attempts": 0, "undos": 0, "leaves": 0}
+          sol_plain = backtrack({}, domains, neighbors, variables, stats_plain)
+          stats_naive = {"attempts": 0, "undos": 0, "leaves": 0}
+          sol_naive = naive_dfs({}, domains, neighbors, variables, stats_naive)
+        call: "sol_naive == sol_plain and stats_naive['attempts'] > stats_plain['attempts']"
+        expect: truthy
+        deduct: 0.75
+        fail: "naive DFS must find the same solution while trying far more candidates (interference checks prune the search)"
+
+      - id: trace_events
+        type: regex_present
+        pattern: "TRY|ASSIGN|REJECT|UNDO"
+        scope: "backtrack"
+        deduct: 0.25
+        fail: "backtracking must print TRY / ASSIGN / REJECT / UNDO trace events"
+
+  # =====================================================================
+  - id: T4
+    weight: 3.0
+    title: "Forward Checking & Arc Consistency (AC-3)"
+    checks:
+      - id: forward_check_exists
+        type: regex_present
+        pattern: "def\\s+forward_check\\b"
+        deduct: 0.25
+        fail: "forward_check(ap, channel, assignment, domains, neighbors) is not defined"
+
+      - id: forward_check_sample
+        type: functional
+        construct: "object()"
+        set_expr: |
+          before = domains["D"]
+          result = forward_check("A", 1, {"A": 1}, domains, neighbors)
+        call: "result is None and domains['D'] == before"
+        expect: truthy
+        deduct: 0.75
+        fail: "A=1 empties neighbour D's copied domain (must return None) and the original domains must stay unchanged"
+
+      - id: backtrack_fc_exists
+        type: regex_present
+        pattern: "def\\s+backtrack_fc\\b"
+        deduct: 0.25
+        fail: "backtrack_fc(assignment, domains, neighbors, variables, stats) is not defined"
+
+      - id: fc_same_solution_less_effort
+        type: functional
+        construct: "object()"
+        set_expr: |
+          stats_plain = {"attempts": 0, "undos": 0, "leaves": 0}
+          sol_plain = backtrack({}, domains, neighbors, variables, stats_plain)
+          stats_fc = {"attempts": 0, "undos": 0, "leaves": 0}
+          sol_fc = backtrack_fc({}, domains, neighbors, variables, stats_fc)
+        call: "sol_fc == sol_plain and stats_fc['attempts'] < stats_plain['attempts'] and stats_fc['undos'] < stats_plain['undos']"
+        expect: truthy
+        deduct: 1.0
+        fail: "forward checking must find the same solution with fewer attempts and fewer undos than plain backtracking"
+
+      - id: revise_ac3_exist
+        type: regex_present
+        pattern: "def\\s+revise\\b[\\s\\S]*def\\s+ac3\\b"
+        deduct: 0.25
+        fail: "revise(domains, x, y) and ac3(domains, neighbors) are not defined"
+
+      - id: ac3_sample
+        type: functional
+        construct: "object()"
+        set_expr: |
+          small = {"X": [1], "Y": [1, 6], "Z": [6, 11]}
+          links = {"X": ["Y"], "Y": ["X", "Z"], "Z": ["Y"]}
+          result = ac3(small, links)
+        call: "result is True and small == {'X': [1], 'Y': [6], 'Z': [11]}"
+        expect: truthy
+        deduct: 0.5
+        fail: "AC-3 on the sample must return True and reduce small to {'X':[1], 'Y':[6], 'Z':[11]} in place"
+
+  # =====================================================================
+  - id: T5
+    weight: 1.0
+    title: "Test the Network (feasible & infeasible)"
+    checks:
+      - id: test2_two_channels_infeasible
+        type: functional
+        construct: "object()"
+        set_expr: |
+          test2 = {ap: [c for c in vals if c != 11] for ap, vals in domains.items()}
+          test2["J"] = [1, 6]
+          stats = {"attempts": 0, "undos": 0, "leaves": 0}
+          result = backtrack({}, test2, neighbors, variables, stats)
+        call: "result is None"
+        expect: truthy
+        deduct: 0.5
+        fail: "with only two channels the triangle A-B-C cannot be satisfied - backtrack must return None"
+
+      - id: test3_hardware_change_valid
+        type: functional
+        construct: "object()"
+        set_expr: |
+          test3 = {ap: list(vals) for ap, vals in domains.items()}
+          test3["D"] = [6]
+          stats = {"attempts": 0, "undos": 0, "leaves": 0}
+          result = backtrack({}, test3, neighbors, variables, stats)
+        call: "result is not None and result['D'] == 6 and len(result) == 12"
+        expect: truthy
+        deduct: 0.5
+        fail: "with D restricted to channel 6 the solver must still find a complete 12-AP allocation"

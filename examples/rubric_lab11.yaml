@@ -1,0 +1,169 @@
+# CopCat rubric - Lab 11: 8-Queens Genetic Algorithm.
+# NOTE: the manual's seeded sample outputs do not match the manual's own
+# fitness formula (e.g. Fitnesses "[17, 28, 26, 0]" for the given fixed
+# population is impossible; the formula gives "[16, 28, 28, 0]"), so no
+# seeded sample is pinned. Every probe below is verified directly from the
+# manual's own definitions (fitness = non-attacking pairs, 28 = solved).
+
+lab: ai_lab11
+title: "8-Queens Genetic Algorithm"
+total_marks: 10.0
+
+settings:
+  timeout_s: 30
+  memory_mb: 512
+
+tasks:
+  # =====================================================================
+  - id: T1
+    weight: 2.5
+    title: "Population Initialization & Fitness"
+    checks:
+      - id: create_exists
+        type: regex_present
+        pattern: "def\\s+create_chromosome\\b"
+        deduct: 0.5
+        fail: "create_chromosome(n=8) is not defined"
+
+      - id: create_shape
+        type: functional
+        construct: "object()"
+        set_expr: |
+          c = create_chromosome()
+        call: "len(c) == 8 and all(0 <= v <= 7 for v in c)"
+        expect: truthy
+        deduct: 0.5
+        fail: "create_chromosome must return 8 integers in [0, 7]"
+
+      - id: fitness_exists
+        type: regex_present
+        pattern: "def\\s+fitness\\b"
+        deduct: 0.5
+        fail: "fitness(chromosome) is not defined"
+
+      - id: fitness_valid_solution
+        type: functional
+        construct: "object()"
+        set_expr: |
+          c2 = [0, 4, 7, 5, 2, 6, 1, 3]
+        call: "fitness(c2) == 28"
+        expect: truthy
+        deduct: 0.5
+        fail: "a known valid 8-Queens solution must have fitness 28 (zero attacking pairs)"
+
+      - id: fitness_all_diagonal
+        type: functional
+        construct: "object()"
+        set_expr: |
+          c = [0, 1, 2, 3, 4, 5, 6, 7]
+        call: "fitness(c) == 0"
+        expect: truthy
+        deduct: 0.5
+        fail: "[0,1,2,3,4,5,6,7] has every pair on the same diagonal - fitness must be 0"
+
+  # =====================================================================
+  - id: T2
+    weight: 2.5
+    title: "Parent Selection (Tournament & Roulette Wheel)"
+    checks:
+      - id: tournament_exists
+        type: regex_present
+        pattern: "def\\s+tournament_select\\b"
+        deduct: 0.5
+        fail: "tournament_select(population, fitnesses, t=3) is not defined"
+
+      - id: roulette_exists
+        type: regex_present
+        pattern: "def\\s+roulette_select_one\\b"
+        deduct: 0.5
+        fail: "roulette_select_one(population, fitnesses) is not defined"
+
+      - id: tournament_picks_best_and_copies
+        type: functional
+        construct: "object()"
+        set_expr: |
+          population = [[0, 1, 2, 3], [7, 7, 7, 7], [4, 4, 4, 4]]
+          fitnesses = [1, 2, 0]
+        call: "tournament_select(population, fitnesses, t=50) == population[1] and tournament_select(population, fitnesses, t=50) is not population[1]"
+        expect: truthy
+        deduct: 0.75
+        fail: "with enough tournament picks the fittest chromosome must win, returned as a copy (never the parent itself)"
+
+      - id: roulette_zero_fitness_fallback
+        type: functional
+        construct: "object()"
+        set_expr: |
+          population = [[1, 2], [3, 4], [5, 6]]
+          fitnesses = [0, 0, 0]
+        call: "list(roulette_select_one(population, fitnesses)) in [list(p) for p in population]"
+        expect: truthy
+        deduct: 0.75
+        fail: "when total_fitness == 0, roulette_select_one must still return a member of the population"
+
+  # =====================================================================
+  - id: T3
+    weight: 2.5
+    title: "Crossover & Mutation Operators"
+    checks:
+      - id: crossover_exists
+        type: regex_present
+        pattern: "def\\s+crossover\\b"
+        deduct: 0.5
+        fail: "crossover(parent1, parent2, crossover_rate=0.8) is not defined"
+
+      - id: mutate_exists
+        type: regex_present
+        pattern: "def\\s+mutate\\b"
+        deduct: 0.5
+        fail: "mutate(chromosome, mutation_rate=0.05) is not defined"
+
+      - id: crossover_rate_zero_copies
+        type: functional
+        construct: "object()"
+        set_expr: |
+          p1 = [0, 1, 2, 3, 4, 5, 6, 7]
+          p2 = [7, 6, 5, 4, 3, 2, 1, 0]
+          c1, c2 = crossover(p1, p2, crossover_rate=0.0)
+        call: "c1 == p1 and c2 == p2 and c1 is not p1"
+        expect: truthy
+        deduct: 0.75
+        fail: "with crossover_rate 0.0 both parents must be returned as copies (unchanged, not aliased)"
+
+      - id: mutate_rate_zero_unchanged
+        type: functional
+        construct: "object()"
+        set_expr: |
+          c = [0, 1, 2, 3, 4, 5, 6, 7]
+        call: "mutate(list(c), mutation_rate=0.0) == c"
+        expect: truthy
+        deduct: 0.75
+        fail: "with mutation_rate 0.0 the chromosome must come back unchanged"
+
+  # =====================================================================
+  - id: T4
+    weight: 2.5
+    title: "Complete Genetic Algorithm Loop"
+    checks:
+      - id: ga_exists
+        type: regex_present
+        pattern: "def\\s+genetic_algorithm\\b"
+        deduct: 0.5
+        fail: "genetic_algorithm(pop_size, max_generations, crossover_rate, mutation_rate, selection) is not defined"
+
+      - id: ga_solves
+        type: functional
+        construct: "object()"
+        set_expr: |
+          result = genetic_algorithm(pop_size=200, max_generations=500,
+                                     crossover_rate=0.8, mutation_rate=0.05,
+                                     selection="tournament")
+        call: "len(result[0]) == 8 and result[1] == 28"
+        expect: truthy
+        deduct: 1.5
+        fail: "the GA must evolve a chromosome with fitness 28 (a valid 8-Queens solution)"
+
+      - id: ga_elitism_present
+        type: regex_present
+        pattern: "(?i)elitis|next_population\\s*=\\s*\\["
+        deduct: 0.5
+        fail: "the GA loop must implement elitism (the best individual is carried into the next population)"

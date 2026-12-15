@@ -1,0 +1,153 @@
+# CopCat rubric - Lab 12: Minimax & Alpha-Beta Pruning on Tic-Tac-Toe.
+# The manual documents exact deterministic outputs (minimax 157 calls,
+# alpha-beta 36 calls, best_move 2, AI-vs-AI draw "XXOOOXXOX"), and the
+# reference implementation reproduces all of them, so exact probes are fair.
+
+lab: ai_lab12
+title: "Minimax & Alpha-Beta Pruning (Tic-Tac-Toe)"
+total_marks: 10.0
+
+settings:
+  timeout_s: 15
+  memory_mb: 512
+
+tasks:
+  # =====================================================================
+  - id: T1
+    weight: 3.0
+    title: "Basic Tic-Tac-Toe Functions"
+    checks:
+      - id: task1_functions_present
+        type: regex_present
+        pattern: "def\\s+player[\\s\\S]*def\\s+actions[\\s\\S]*def\\s+result[\\s\\S]*def\\s+winner[\\s\\S]*def\\s+is_terminal[\\s\\S]*def\\s+utility"
+        deduct: 0.5
+        fail: "player / actions / result / winner / is_terminal / utility must all be defined"
+
+      - id: task1_rules_probe
+        type: functional
+        construct: "object()"
+        set_expr: |
+          board = list("XO.OX....")
+          nb = result(board, 8)
+        call: "player(board) == 'X' and actions(board) == [2, 5, 6, 7, 8] and ''.join(nb) == 'XO.OX...X'"
+        expect: truthy
+        deduct: 0.75
+        fail: "for board XO.OX....: player must return 'X', actions [2,5,6,7,8], and result(cell 8) 'XO.OX...X' without mutating the original"
+
+      - id: winner_and_terminal_probe
+        type: functional
+        construct: "object()"
+        set_expr: |
+          board = list("XO.OX....")
+          nb = result(board, 8)
+        call: "winner(nb) == 'X' and is_terminal(board) is False"
+        expect: truthy
+        deduct: 0.5
+        fail: "winner of XO.OX...X must be 'X'; the original unfinished board is not terminal"
+
+      - id: utility_probe
+        type: functional
+        construct: "object()"
+        set_expr: ""
+        call: "utility(list('XXXOO....')) == 1 and utility(list('OOO.XX...')) == -1 and utility(list('XO.XOXOXO')) == 0"
+        expect: truthy
+        deduct: 0.75
+        fail: "utility must be +1 when X wins, -1 when O wins, 0 otherwise"
+
+      - id: full_board_terminal
+        type: functional
+        construct: "object()"
+        set_expr: ""
+        call: "is_terminal(list('XOXXOXOXX')) is True and actions(list('XOXXOXOXX')) == []"
+        expect: truthy
+        deduct: 0.5
+        fail: "a full board must be terminal with no remaining actions"
+
+  # =====================================================================
+  - id: T2
+    weight: 3.0
+    title: "Minimax"
+    checks:
+      - id: minimax_exists
+        type: regex_present
+        pattern: "def\\s+minimax\\b"
+        deduct: 0.5
+        fail: "minimax(board, count) is not defined"
+
+      - id: minimax_counts_every_call
+        type: functional
+        construct: "object()"
+        set_expr: |
+          c = [0]
+          b = list("XXXOO....")
+        call: "minimax(b, c) == 1 and c[0] == 1"
+        expect: truthy
+        deduct: 0.5
+        fail: "the first line of minimax must increment count[0], so a single terminal call yields count == 1"
+
+      - id: minimax_sample_exact
+        type: functional
+        construct: "object()"
+        set_expr: |
+          c = [0]
+          b = list("XX.OO....")
+        call: "minimax(b, c) == 1 and c[0] == 157"
+        expect: truthy
+        deduct: 2.0
+        fail: "minimax(list('XX.OO....')) must return value 1 with exactly 157 calls per the documented sample"
+
+  # =====================================================================
+  - id: T3
+    weight: 2.0
+    title: "Alpha-Beta Pruning"
+    checks:
+      - id: alphabeta_exists
+        type: regex_present
+        pattern: "def\\s+alphabeta\\b"
+        deduct: 0.5
+        fail: "alphabeta(board, alpha, beta, count) is not defined"
+
+      - id: alphabeta_sample_exact
+        type: functional
+        construct: "object()"
+        set_expr: |
+          c1 = [0]
+          c2 = [0]
+          b = list("XX.OO....")
+          v1 = minimax(b, c1)
+          v2 = alphabeta(b, -math.inf, math.inf, c2)
+        call: "v1 == 1 and v2 == 1 and c2[0] == 36 and c2[0] < c1[0]"
+        expect: truthy
+        deduct: 1.5
+        fail: "alpha-beta must return the same value (1) as minimax with exactly 36 calls - far fewer than minimax's 157"
+
+  # =====================================================================
+  - id: T4
+    weight: 2.0
+    title: "The Tic-Tac-Toe Player"
+    checks:
+      - id: best_move_exists
+        type: regex_present
+        pattern: "def\\s+best_move\\b"
+        deduct: 0.5
+        fail: "best_move(board) is not defined"
+
+      - id: best_move_sample
+        type: functional
+        construct: "object()"
+        set_expr: |
+          b = list("XX.OO....")
+        call: "best_move(b) == 2"
+        expect: truthy
+        deduct: 0.75
+        fail: "on XX.OO.... X must pick cell 2 (the only winning move)"
+
+      - id: play_game_sample
+        type: functional
+        construct: "object()"
+        set_expr: |
+          w, final_board = play_game()
+        call: "w is None and ''.join(final_board) == 'XXOOOXXOX'"
+        expect: truthy
+        deduct: 0.75
+        fail: "AI vs AI with perfect play must end in a draw: winner None and final board XXOOOXXOX"
